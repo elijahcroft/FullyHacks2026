@@ -7,7 +7,8 @@ import Basemap from '@arcgis/core/Basemap.js'
 import GraphicsLayer from '@arcgis/core/layers/GraphicsLayer.js'
 import Graphic from '@arcgis/core/Graphic.js'
 import ImageryTileLayer from '@arcgis/core/layers/ImageryTileLayer.js'
-import WebTileLayer from '@arcgis/core/layers/WebTileLayer.js'
+import GeoJSONLayer from '@arcgis/core/layers/GeoJSONLayer.js'
+import TileInfo from '@arcgis/core/layers/support/TileInfo.js'
 import Point from '@arcgis/core/geometry/Point.js'
 import Polyline from '@arcgis/core/geometry/Polyline.js'
 import Polygon from '@arcgis/core/geometry/Polygon.js'
@@ -159,9 +160,11 @@ export default function ArcGISMap({
     const view = new MapView({
       container: containerRef.current,
       map,
+      // The basemap has no tiles, so the projection and zoom levels are set here
+      spatialReference: { wkid: 3857 },
       center: [-150, 20],
       zoom: 3,
-      constraints: { minZoom: 2, maxZoom: 8, rotationEnabled: false },
+      constraints: { lods: TileInfo.create().lods, minZoom: 2, maxZoom: 8, rotationEnabled: false },
     })
 
     view.ui.move('zoom', 'bottom-left')
@@ -399,17 +402,21 @@ function syncCursor(view: MapView, mode: InteractionMode) {
   if (view.container) view.container.style.cursor = mode === 'bottle' ? 'crosshair' : 'grab'
 }
 
+// Land comes from a file we host (public domain, naturalearthdata.com), so the
+// map needs no key or outside tile server. The ocean is the page background.
 function createPublicOceanBasemap() {
   return new Basemap({
-    baseLayers: [new WebTileLayer({
-      urlTemplate: 'https://{subDomain}.basemaps.cartocdn.com/dark_nolabels/{level}/{col}/{row}.png',
-      subDomains: ['a', 'b', 'c', 'd'],
-      copyright: '&copy; OpenStreetMap contributors &copy; CARTO',
-    })],
-    referenceLayers: [new WebTileLayer({
-      urlTemplate: 'https://{subDomain}.basemaps.cartocdn.com/dark_only_labels/{level}/{col}/{row}.png',
-      subDomains: ['a', 'b', 'c', 'd'],
-      copyright: '&copy; OpenStreetMap contributors &copy; CARTO',
+    baseLayers: [new GeoJSONLayer({
+      url: '/data/countries.json',
+      copyright: 'Made with Natural Earth',
+      renderer: {
+        type: 'simple',
+        symbol: { type: 'simple-fill', color: [27, 39, 61], outline: { color: [52, 70, 100], width: 0.6 } },
+      },
+      labelingInfo: [{
+        labelExpressionInfo: { expression: '$feature.name' },
+        symbol: { type: 'text', color: [84, 101, 131], haloColor: [10, 18, 34], haloSize: 1, font: { size: 9 } },
+      }],
     })],
     title: 'Ocean Dark',
   })
